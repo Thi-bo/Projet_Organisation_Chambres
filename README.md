@@ -1,4 +1,4 @@
-# Organisation des chambres — partie 1
+# Organisation des chambres, partie 1
 
 Projet Licence 3 (Programmation avancée), Université Paris Cité.
 
@@ -6,7 +6,7 @@ Projet Licence 3 (Programmation avancée), Université Paris Cité.
 
 ```bash
 cd Projet_Organisation_Chambres
-mvn -q compile exec:java -Dexec.mainClass=Main
+mvn -q compile exec:java -Dexec.mainClass=fr.univpariscite.chambres.Main
 ```
 
 Ou après packaging :

@@ -1,3 +1,5 @@
+package fr.univpariscite.chambres;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -146,6 +148,9 @@ public class Groupe {
      * @return tableau {@code chambreParPersonne[i]} = numéro de chambre de la personne i
      */
     public int[] affectationNaive() {
+        if (!preferencesCompletes()) {
+            throw new IllegalStateException("Les préférences de toutes les personnes doivent être définies.");
+        }
         int[] chambreParPersonne = new int[nombrePersonnes];
         boolean[] chambreOccupee = new boolean[nombrePersonnes + 1];
 

@@ -1,30 +1,43 @@
+package fr.univpariscite.chambres;
+
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 /**
- * Programme interactif — partie 1 : configuration du groupe et simulation d'affectation des chambres.
+ * Programme interactif, partie 1 : configuration du groupe et simulation d'affectation des chambres.
  */
 public class Main {
 
     private static final Scanner ENTREE = new Scanner(System.in);
 
     public static void main(String[] args) {
-        System.out.println("=== Organisation des chambres pour un voyage de groupe ===");
-        System.out.print("Nombre de personnes (et de chambres) : ");
-        int n = ENTREE.nextInt();
-        ENTREE.nextLine();
-
-        Groupe groupe;
         try {
-            groupe = new Groupe(n);
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-            return;
+            executer();
+        } catch (NoSuchElementException e) {
+            System.out.println("\nFin de l'entrée : arrêt du programme.");
+        }
+    }
+
+    private static void executer() {
+        System.out.println("=== Organisation des chambres pour un voyage de groupe ===");
+
+        Groupe groupe = null;
+        while (groupe == null) {
+            System.out.print("Nombre de personnes (et de chambres) : ");
+            Integer n = lireEntier();
+            if (n == null) {
+                System.out.println("Erreur : veuillez saisir un nombre entier.");
+                continue;
+            }
+            try {
+                groupe = new Groupe(n);
+            } catch (IllegalArgumentException e) {
+                System.out.println("Erreur : " + e.getMessage());
+            }
         }
 
-        if (!menuConfiguration(groupe)) {
-            return;
-        }
+        menuConfiguration(groupe);
 
         int[] affectation = groupe.affectationNaive();
         System.out.println("\nAffectation initiale proposée (première chambre libre selon les préférences) :");
@@ -34,32 +47,24 @@ public class Main {
     }
 
     /**
-     * @return {@code true} si la configuration est valide et que l'on peut passer à la simulation
+     * Boucle jusqu'à ce que la configuration soit valide.
      */
-    private static boolean menuConfiguration(Groupe groupe) {
+    private static void menuConfiguration(Groupe groupe) {
         while (true) {
             afficherMenuConfiguration();
-            int choix = lireChoixMenu(1, 3);
-
-            if (choix < 1 || choix > 3) {
-                continue;
-            }
-
-            switch (choix) {
+            switch (lireChoixMenu(1, 3)) {
                 case 1 -> ajouterRelation(groupe);
                 case 2 -> ajouterPreferences(groupe);
-                case 3 -> {
+                default -> {
                     List<Character> invalides = groupe.personnesAvecPreferencesInvalides();
-                    if (!invalides.isEmpty()) {
-                        System.out.println("Impossible de terminer la configuration : préférences manquantes ou incorrectes pour :");
-                        for (char nom : invalides) {
-                            System.out.println("  - " + nom);
-                        }
-                    } else {
-                        return true;
+                    if (invalides.isEmpty()) {
+                        return;
+                    }
+                    System.out.println("Impossible de terminer la configuration : préférences manquantes ou incorrectes pour :");
+                    for (char nom : invalides) {
+                        System.out.println("  - " + nom);
                     }
                 }
-                default -> { }
             }
         }
     }
@@ -67,20 +72,14 @@ public class Main {
     private static void menuSimulation(Groupe groupe, int[] affectation) {
         while (true) {
             afficherMenuSimulation();
-            int choix = lireChoixMenu(1, 3);
-            if (choix < 1 || choix > 3) {
-                continue;
-            }
-
-            switch (choix) {
+            switch (lireChoixMenu(1, 3)) {
                 case 1 -> echangerChambres(groupe, affectation);
                 case 2 -> System.out.println(
                         "Nombre de personnes jalouses : " + groupe.compterJaloux(affectation));
-                case 3 -> {
+                default -> {
                     System.out.println("Fin du programme.");
                     return;
                 }
-                default -> { }
             }
             afficherAffectation(groupe, affectation);
         }
@@ -104,31 +103,54 @@ public class Main {
         System.out.print("Votre choix : ");
     }
 
-    private static int lireChoixMenu(int min, int max) {
-        int choix = ENTREE.nextInt();
-        ENTREE.nextLine();
-        if (choix < min || choix > max) {
-            System.out.println("Réponse incorrecte : veuillez choisir un nombre entre " + min + " et " + max + ".");
+    /**
+     * Lit une ligne et la convertit en entier.
+     *
+     * @return l'entier lu, ou {@code null} si la saisie n'est pas un entier
+     */
+    private static Integer lireEntier() {
+        String ligne = ENTREE.nextLine().trim();
+        try {
+            return Integer.parseInt(ligne);
+        } catch (NumberFormatException e) {
+            return null;
         }
-        return choix;
+    }
+
+    /**
+     * Redemande la saisie tant que le choix n'est pas un entier entre {@code min} et {@code max}.
+     */
+    private static int lireChoixMenu(int min, int max) {
+        while (true) {
+            Integer choix = lireEntier();
+            if (choix != null && choix >= min && choix <= max) {
+                return choix;
+            }
+            System.out.println("Réponse incorrecte : veuillez choisir un nombre entre " + min + " et " + max + ".");
+            System.out.print("Votre choix : ");
+        }
+    }
+
+    /**
+     * Lit un nom de personne (une seule lettre), converti en majuscule.
+     *
+     * @return la lettre lue, ou {@code null} si la saisie est invalide
+     */
+    private static Character lirePersonne(String invite) {
+        System.out.print(invite);
+        String ligne = ENTREE.nextLine().trim();
+        if (ligne.length() != 1) {
+            return null;
+        }
+        return Character.toUpperCase(ligne.charAt(0));
     }
 
     private static void ajouterRelation(Groupe groupe) {
-        System.out.print("Première personne : ");
-        String ligne1 = ENTREE.nextLine().trim();
-        System.out.print("Deuxième personne : ");
-        String ligne2 = ENTREE.nextLine().trim();
-
-        if (ligne1.isEmpty() || ligne2.isEmpty() || ligne1.length() != 1 || ligne2.length() != 1) {
+        Character p1 = lirePersonne("Première personne : ");
+        Character p2 = lirePersonne("Deuxième personne : ");
+        if (p1 == null || p2 == null) {
             System.out.println("Erreur : indiquez une lettre par personne.");
             return;
-        }
-
-        char p1 = ligne1.charAt(0);
-        char p2 = ligne2.charAt(0);
-        if (Character.isLowerCase(p1) || Character.isLowerCase(p2)) {
-            p1 = Character.toUpperCase(p1);
-            p2 = Character.toUpperCase(p2);
         }
 
         try {
@@ -158,11 +180,7 @@ public class Main {
             System.out.println("Erreur : le nom de la personne doit être une seule lettre.");
             return;
         }
-
-        char personne = parties[0].charAt(0);
-        if (Character.isLowerCase(personne)) {
-            personne = Character.toUpperCase(personne);
-        }
+        char personne = Character.toUpperCase(parties[0].charAt(0));
 
         int[] chambres = new int[parties.length - 1];
         try {
@@ -183,18 +201,12 @@ public class Main {
     }
 
     private static void echangerChambres(Groupe groupe, int[] affectation) {
-        System.out.print("Première personne : ");
-        String ligne1 = ENTREE.nextLine().trim();
-        System.out.print("Deuxième personne : ");
-        String ligne2 = ENTREE.nextLine().trim();
-
-        if (ligne1.isEmpty() || ligne2.isEmpty() || ligne1.length() != 1 || ligne2.length() != 1) {
+        Character p1 = lirePersonne("Première personne : ");
+        Character p2 = lirePersonne("Deuxième personne : ");
+        if (p1 == null || p2 == null) {
             System.out.println("Erreur : indiquez une lettre par personne.");
             return;
         }
-
-        char p1 = Character.toUpperCase(ligne1.charAt(0));
-        char p2 = Character.toUpperCase(ligne2.charAt(0));
 
         try {
             groupe.echangerChambres(affectation, p1, p2);
