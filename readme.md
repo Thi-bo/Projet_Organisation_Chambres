@@ -53,7 +53,7 @@ java -jar target/organisation-chambres-1.0-SNAPSHOT.jar
 
 ---
 
-## 🧪 Exemple de test (Figure 1 du sujet)
+## 🧪 Exemple de test
 
 **Configuration ($n = 4$) :**
 - **Relations de conflit :** B est en conflit avec A, C et D.
