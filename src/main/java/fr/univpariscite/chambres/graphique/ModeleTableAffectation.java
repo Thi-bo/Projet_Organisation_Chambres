@@ -80,7 +80,7 @@ public class ModeleTableAffectation extends AbstractTableModel {
                 return groupe.getRang(ligne, chambre) + " / " + groupe.getNombrePersonnes();
             default:
                 List<String> enviees = affectation.jalouseDe(ligne);
-                return enviees.isEmpty() ? "—" : String.join(", ", enviees);
+                return enviees.isEmpty() ? "-" : String.join(", ", enviees);
         }
     }
 }

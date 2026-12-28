@@ -517,7 +517,7 @@ public class FenetrePrincipale {
         editeur.setCaretPosition(0);
         if (charger(texte)) {
             fichierSource = fichier;
-            fenetre.setTitle("Organisation des chambres — " + fichier.getName());
+            fenetre.setTitle("Organisation des chambres - " + fichier.getName());
             sousTitre.setText("Fichier : " + fichier.getName() + "  ·  " + descriptionGroupe());
             selecteur.setCurrentDirectory(fichier.getAbsoluteFile().getParentFile());
         }
@@ -546,7 +546,7 @@ public class FenetrePrincipale {
      */
     private void chargerDepuisEditeur() {
         if (charger(editeur.getText())) {
-            fenetre.setTitle("Organisation des chambres — groupe saisi");
+            fenetre.setTitle("Organisation des chambres - groupe saisi");
             sousTitre.setText("Groupe saisi dans l'éditeur  ·  " + descriptionGroupe());
         }
     }
@@ -670,7 +670,7 @@ public class FenetrePrincipale {
                 calculEnCours = false;
                 try {
                     affectation = get();
-                    barreEtat.setText("Algorithme : " + solveur.getNom() + " — " + coutAvant + " → "
+                    barreEtat.setText("Algorithme : " + solveur.getNom() + " - " + coutAvant + " → "
                             + affectation.cout() + " personne(s) jalouse(s) en "
                             + (System.currentTimeMillis() - debut) + " ms.");
                 } catch (InterruptedException e) {
