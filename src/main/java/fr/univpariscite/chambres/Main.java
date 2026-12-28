@@ -1,224 +1,127 @@
 package fr.univpariscite.chambres;
 
+import java.awt.GraphicsEnvironment;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
+import fr.univpariscite.chambres.algorithme.ResolutionAutomatique;
+import fr.univpariscite.chambres.fichier.FormatFichierException;
+import fr.univpariscite.chambres.fichier.LecteurGroupe;
+import fr.univpariscite.chambres.graphique.FenetrePrincipale;
+import fr.univpariscite.chambres.interfaceutilisateur.ModeFichier;
+import fr.univpariscite.chambres.interfaceutilisateur.ModeManuel;
+import fr.univpariscite.chambres.interfaceutilisateur.Saisie;
+import fr.univpariscite.chambres.modele.Groupe;
+
 /**
- * Programme interactif, partie 1 : configuration du groupe et simulation d'affectation des chambres.
+ * Point d'entrée de l'application d'organisation des chambres.
+ *
+ * <ul>
+ *   <li>sans argument : saisie manuelle du groupe et échanges manuels (partie 1) ;</li>
+ *   <li>avec un argument : chemin du fichier décrivant le groupe, puis menu de
+ *       résolution automatique et de sauvegarde (partie 2) ;</li>
+ *   <li>avec l'option {@code --gui} : interface graphique, éventuellement suivie du
+ *       chemin d'un fichier de groupe à ouvrir au démarrage.</li>
+ * </ul>
  */
-public class Main {
+public final class Main {
 
-    private static final Scanner ENTREE = new Scanner(System.in);
+    /** Code de sortie en cas d'erreur sur le fichier d'entrée. */
+    private static final int CODE_ERREUR = 1;
+    /** Option de la ligne de commande qui ouvre l'interface graphique. */
+    private static final String OPTION_GRAPHIQUE = "--gui";
 
+    /**
+     * Classe de lancement : pas d'instance.
+     */
+    private Main() {
+    }
+
+    /**
+     * Lance l'application.
+     *
+     * @param args éventuellement {@code --gui}, et éventuellement le chemin (relatif ou absolu)
+     *             du fichier décrivant le groupe
+     */
     public static void main(String[] args) {
-        try {
-            executer();
+        List<String> arguments = new ArrayList<>(Arrays.asList(args));
+        if (arguments.remove(OPTION_GRAPHIQUE)) {
+            lancerInterfaceGraphique(arguments);
+            return;
+        }
+        lancerInterfaceTexte(args);
+    }
+
+    /**
+     * Ouvre l'interface graphique, en chargeant le fichier éventuellement indiqué.
+     *
+     * @param arguments arguments restants une fois l'option {@code --gui} retirée
+     */
+    private static void lancerInterfaceGraphique(List<String> arguments) {
+        if (GraphicsEnvironment.isHeadless()) {
+            System.out.println("Aucun écran n'est disponible : lancez le programme sans l'option "
+                    + OPTION_GRAPHIQUE + " pour utiliser l'interface texte.");
+            System.exit(CODE_ERREUR);
+        }
+        FenetrePrincipale.lancer(arguments.isEmpty() ? null : arguments.get(0));
+    }
+
+    /**
+     * Lance l'interface texte : mode manuel sans argument, mode fichier sinon.
+     *
+     * @param args arguments de la ligne de commande
+     */
+    private static void lancerInterfaceTexte(String[] args) {
+        try (Scanner clavier = new Scanner(System.in)) {
+            Saisie saisie = new Saisie(clavier, System.out);
+            if (args.length == 0) {
+                new ModeManuel(saisie, System.out).executer();
+            } else {
+                if (args.length > 1) {
+                    System.out.println("Attention : seul le premier argument (« " + args[0] + " ») est utilisé.");
+                }
+                if (!lancerModeFichier(args[0], saisie)) {
+                    System.exit(CODE_ERREUR);
+                }
+            }
         } catch (NoSuchElementException e) {
-            System.out.println("\nFin de l'entrée : arrêt du programme.");
+            System.out.println();
+            System.out.println("Fin de la saisie : arrêt du programme.");
         }
-    }
-
-    private static void executer() {
-        System.out.println("=== Organisation des chambres pour un voyage de groupe ===");
-
-        Groupe groupe = null;
-        while (groupe == null) {
-            System.out.print("Nombre de personnes (et de chambres) : ");
-            Integer n = lireEntier();
-            if (n == null) {
-                System.out.println("Erreur : veuillez saisir un nombre entier.");
-                continue;
-            }
-            try {
-                groupe = new Groupe(n);
-            } catch (IllegalArgumentException e) {
-                System.out.println("Erreur : " + e.getMessage());
-            }
-        }
-
-        menuConfiguration(groupe);
-
-        int[] affectation = groupe.affectationNaive();
-        System.out.println("\nAffectation initiale proposée (première chambre libre selon les préférences) :");
-        afficherAffectation(groupe, affectation);
-
-        menuSimulation(groupe, affectation);
     }
 
     /**
-     * Boucle jusqu'à ce que la configuration soit valide.
-     */
-    private static void menuConfiguration(Groupe groupe) {
-        while (true) {
-            afficherMenuConfiguration();
-            switch (lireChoixMenu(1, 3)) {
-                case 1 -> ajouterRelation(groupe);
-                case 2 -> ajouterPreferences(groupe);
-                default -> {
-                    List<Character> invalides = groupe.personnesAvecPreferencesInvalides();
-                    if (invalides.isEmpty()) {
-                        return;
-                    }
-                    System.out.println("Impossible de terminer la configuration : préférences manquantes ou incorrectes pour :");
-                    for (char nom : invalides) {
-                        System.out.println("  - " + nom);
-                    }
-                }
-            }
-        }
-    }
-
-    private static void menuSimulation(Groupe groupe, int[] affectation) {
-        while (true) {
-            afficherMenuSimulation();
-            switch (lireChoixMenu(1, 3)) {
-                case 1 -> echangerChambres(groupe, affectation);
-                case 2 -> System.out.println(
-                        "Nombre de personnes jalouses : " + groupe.compterJaloux(affectation));
-                default -> {
-                    System.out.println("Fin du programme.");
-                    return;
-                }
-            }
-            afficherAffectation(groupe, affectation);
-        }
-    }
-
-    private static void afficherMenuConfiguration() {
-        System.out.println();
-        System.out.println("--- Configuration du groupe ---");
-        System.out.println("1) Ajouter une relation « ne s'aiment pas » entre deux personnes");
-        System.out.println("2) Ajouter les préférences d'une personne");
-        System.out.println("3) Fin de la configuration");
-        System.out.print("Votre choix : ");
-    }
-
-    private static void afficherMenuSimulation() {
-        System.out.println();
-        System.out.println("--- Simulation de l'affectation ---");
-        System.out.println("1) Échanger les chambres de deux personnes");
-        System.out.println("2) Afficher le nombre de personnes jalouses");
-        System.out.println("3) Fin");
-        System.out.print("Votre choix : ");
-    }
-
-    /**
-     * Lit une ligne et la convertit en entier.
+     * Lit le fichier du groupe puis ouvre le menu principal.
      *
-     * @return l'entier lu, ou {@code null} si la saisie n'est pas un entier
+     * @param chemin chemin du fichier décrivant le groupe
+     * @param saisie lecture des réponses de l'utilisateur
+     * @return {@code false} si le fichier n'a pas pu être chargé
      */
-    private static Integer lireEntier() {
-        String ligne = ENTREE.nextLine().trim();
+    private static boolean lancerModeFichier(String chemin, Saisie saisie) {
+        File fichier = new File(chemin);
+        Groupe groupe;
         try {
-            return Integer.parseInt(ligne);
-        } catch (NumberFormatException e) {
-            return null;
+            groupe = LecteurGroupe.lire(chemin);
+        } catch (FileNotFoundException e) {
+            System.out.println("Impossible d'ouvrir le fichier « " + chemin + " » : il n'existe pas, "
+                    + "c'est un dossier, ou son accès est refusé.");
+            System.out.println("(Chemin complet recherché : " + fichier.getAbsolutePath() + ")");
+            return false;
+        } catch (IOException e) {
+            System.out.println("Erreur pendant la lecture du fichier « " + chemin + " » : " + e.getMessage());
+            return false;
+        } catch (FormatFichierException e) {
+            System.out.println("Le fichier « " + chemin + " » contient une erreur, le programme s'arrête.");
+            System.out.println(e.getMessage());
+            return false;
         }
-    }
-
-    /**
-     * Redemande la saisie tant que le choix n'est pas un entier entre {@code min} et {@code max}.
-     */
-    private static int lireChoixMenu(int min, int max) {
-        while (true) {
-            Integer choix = lireEntier();
-            if (choix != null && choix >= min && choix <= max) {
-                return choix;
-            }
-            System.out.println("Réponse incorrecte : veuillez choisir un nombre entre " + min + " et " + max + ".");
-            System.out.print("Votre choix : ");
-        }
-    }
-
-    /**
-     * Lit un nom de personne (une seule lettre), converti en majuscule.
-     *
-     * @return la lettre lue, ou {@code null} si la saisie est invalide
-     */
-    private static Character lirePersonne(String invite) {
-        System.out.print(invite);
-        String ligne = ENTREE.nextLine().trim();
-        if (ligne.length() != 1) {
-            return null;
-        }
-        return Character.toUpperCase(ligne.charAt(0));
-    }
-
-    private static void ajouterRelation(Groupe groupe) {
-        Character p1 = lirePersonne("Première personne : ");
-        Character p2 = lirePersonne("Deuxième personne : ");
-        if (p1 == null || p2 == null) {
-            System.out.println("Erreur : indiquez une lettre par personne.");
-            return;
-        }
-
-        try {
-            groupe.ajouterRelation(p1, p2);
-            System.out.println("Relation enregistrée entre " + p1 + " et " + p2 + ".");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-    }
-
-    private static void ajouterPreferences(Groupe groupe) {
-        System.out.println("Saisissez la personne puis les chambres préférées (ex. : A 1 2 3 4) :");
-        String ligne = ENTREE.nextLine().trim();
-        if (ligne.isEmpty()) {
-            System.out.println("Erreur : saisie vide.");
-            return;
-        }
-
-        String[] parties = ligne.split("\\s+");
-        if (parties.length != groupe.getNombrePersonnes() + 1) {
-            System.out.println("Erreur : attendez une personne puis exactement "
-                    + groupe.getNombrePersonnes() + " numéros de chambre.");
-            return;
-        }
-
-        if (parties[0].length() != 1) {
-            System.out.println("Erreur : le nom de la personne doit être une seule lettre.");
-            return;
-        }
-        char personne = Character.toUpperCase(parties[0].charAt(0));
-
-        int[] chambres = new int[parties.length - 1];
-        try {
-            for (int i = 1; i < parties.length; i++) {
-                chambres[i - 1] = Integer.parseInt(parties[i]);
-            }
-        } catch (NumberFormatException e) {
-            System.out.println("Erreur : les numéros de chambre doivent être des entiers.");
-            return;
-        }
-
-        try {
-            groupe.definirPreferences(personne, chambres);
-            System.out.println("Préférences enregistrées pour " + personne + ".");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-    }
-
-    private static void echangerChambres(Groupe groupe, int[] affectation) {
-        Character p1 = lirePersonne("Première personne : ");
-        Character p2 = lirePersonne("Deuxième personne : ");
-        if (p1 == null || p2 == null) {
-            System.out.println("Erreur : indiquez une lettre par personne.");
-            return;
-        }
-
-        try {
-            groupe.echangerChambres(affectation, p1, p2);
-            System.out.println("Chambres échangées entre " + p1 + " et " + p2 + ".");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-    }
-
-    private static void afficherAffectation(Groupe groupe, int[] chambreParPersonne) {
-        for (int i = 0; i < groupe.getNombrePersonnes(); i++) {
-            System.out.println(groupe.nomPersonne(i) + ":" + chambreParPersonne[i]);
-        }
+        new ModeFichier(groupe, fichier, new ResolutionAutomatique(), saisie, System.out).executer();
+        return true;
     }
 }
