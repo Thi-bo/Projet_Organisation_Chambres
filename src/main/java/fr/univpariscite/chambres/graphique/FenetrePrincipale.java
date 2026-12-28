@@ -140,9 +140,14 @@ public class FenetrePrincipale {
         table = creerTable(modeleTable);
         editeur = new JTextArea();
         editeur.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+        // Toutes les couleurs sont fixées : sinon le fond suit le thème du système (noir en
+        // mode sombre ou en contraste élevé) et le texte sombre devient invisible.
         editeur.setForeground(Theme.TEXTE);
+        editeur.setBackground(Theme.CARTE);
+        editeur.setCaretColor(Theme.TEXTE);
         editeur.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
         editeur.setSelectionColor(Theme.JALOUSE_CLAIR);
+        editeur.setSelectedTextColor(Theme.TEXTE);
         scoreValeur = new JLabel("–");
         scoreValeur.setFont(Theme.police(Font.BOLD, 30f));
         scoreDetail = new JLabel(" ");
@@ -440,6 +445,7 @@ public class FenetrePrincipale {
         explication.setForeground(Theme.TEXTE_DOUX);
 
         JScrollPane defilement = new JScrollPane(editeur);
+        defilement.getViewport().setBackground(Theme.CARTE);
         defilement.setRowHeaderView(new NumerosLignes(editeur));
         defilement.setBorder(BorderFactory.createLineBorder(Theme.BORDURE));
         JPanel boutons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
