@@ -1,0 +1,15 @@
+personne(Ana).
+personne(Bilal).
+personne(Carla).
+personne(Dimitri).
+personne(Elsa).
+chambre(bleue).
+chambre(verte).
+chambre(rouge).
+chambre(jaune).
+chambre(blanche).
+preferences(Ana,bleue,verte,jaune,rouge,blanche).
+preferences(Bilal,rouge,jaune,verte,bleue,blanche).
+preferences(Carla,rouge,jaune,blanche,verte,bleue).
+preferences(Dimitri,rouge,bleue,blanche,verte,jaune).
+preferences(Elsa,jaune,rouge,bleue,verte,blanche).

@@ -69,6 +69,29 @@ class AffectationTest {
         assertThrows(IllegalStateException.class, () -> Affectation.naive(Groupe.avecLettres(2)));
     }
 
+    /** Somme des rangs de la Figure 2 : A 1er choix, B 3e, C 1er, D 2e, soit 7. */
+    @Test
+    void sommeRangs() {
+        Affectation affectation = new Affectation(Exemples.figure1(), new int[] {0, 1, 2, 3});
+        assertEquals(7, affectation.sommeRangs());
+        assertEquals(1.75, affectation.rangMoyen(), 1e-9);
+    }
+
+    /** La variation de la somme des rangs calculée en O(1) correspond au recalcul complet. */
+    @Test
+    void variationRangsEgaleRecalculComplet() {
+        Random hasard = new Random(7);
+        Affectation affectation = Affectation.naive(Exemples.aleatoire(25, 0.2, hasard));
+        for (int essai = 0; essai < 2000; essai++) {
+            int p = hasard.nextInt(25);
+            int q = hasard.nextInt(25);
+            long avant = affectation.sommeRangs();
+            int variation = affectation.variationRangsEchange(p, q);
+            affectation.echanger(p, q);
+            assertEquals(affectation.sommeRangs() - avant, variation);
+        }
+    }
+
     /** La variation calculée localement correspond toujours au recalcul complet. */
     @Test
     void variationCoutEgaleRecalculComplet() {

@@ -183,6 +183,42 @@ public class Affectation {
     }
 
     /**
+     * Mesure secondaire de qualité : plus elle est petite, plus les personnes ont des chambres
+     * proches de leurs préférences. Elle sert à départager deux affectations qui ont le même
+     * nombre de personnes jalouses.
+     *
+     * @return la somme, sur toutes les personnes, du rang de leur chambre dans leurs préférences (1 = préférée)
+     */
+    public long sommeRangs() {
+        long total = 0;
+        for (int p = 0; p < chambreDe.length; p++) {
+            total += groupe.getRang(p, chambreDe[p]);
+        }
+        return total;
+    }
+
+    /**
+     * @return le rang moyen des chambres attribuées (1 = chaque personne a sa chambre préférée)
+     */
+    public double rangMoyen() {
+        return (double) sommeRangs() / chambreDe.length;
+    }
+
+    /**
+     * Calcule en temps constant, sans modifier l'affectation, la variation de {@link #sommeRangs()}
+     * qu'entraînerait l'échange des chambres de deux personnes (seuls leurs deux rangs changent).
+     *
+     * @param p1 indice de la première personne
+     * @param p2 indice de la seconde personne
+     * @return nouvelle somme moins somme actuelle (négatif si l'échange rapproche les personnes de leurs préférences)
+     */
+    public int variationRangsEchange(int p1, int p2) {
+        int c1 = chambreDe[p1];
+        int c2 = chambreDe[p2];
+        return groupe.getRang(p1, c2) + groupe.getRang(p2, c1) - groupe.getRang(p1, c1) - groupe.getRang(p2, c2);
+    }
+
+    /**
      * Calcule, sans modifier l'affectation, la variation du coût qu'entraînerait l'échange
      * des chambres de deux personnes. Seules p1, p2 et leurs voisins peuvent changer
      * d'état, ce qui rend le calcul bien plus rapide qu'un recalcul complet.

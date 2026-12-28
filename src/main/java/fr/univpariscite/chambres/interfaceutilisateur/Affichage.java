@@ -2,6 +2,7 @@ package fr.univpariscite.chambres.interfaceutilisateur;
 
 import java.io.PrintStream;
 import java.util.List;
+import java.util.Locale;
 
 import fr.univpariscite.chambres.modele.Affectation;
 
@@ -54,5 +55,15 @@ public final class Affichage {
             sortie.print(" (" + String.join(", ", jalouses) + ")");
         }
         sortie.println();
+        sortie.println("Confort : rang moyen des chambres attribuées = " + formaterRang(affectation.rangMoyen())
+                + " (1 = chaque personne a sa chambre préférée)");
+    }
+
+    /**
+     * @param rang rang moyen
+     * @return le rang avec une décimale, à la française (ex. « 4,2 »)
+     */
+    public static String formaterRang(double rang) {
+        return String.format(Locale.FRANCE, "%.1f", rang);
     }
 }

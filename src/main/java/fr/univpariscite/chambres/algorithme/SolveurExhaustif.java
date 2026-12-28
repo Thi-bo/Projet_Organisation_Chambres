@@ -7,6 +7,10 @@ import fr.univpariscite.chambres.modele.Groupe;
  * Recherche exacte : essaie toutes les affectations possibles (n! permutations) et
  * garde la meilleure. La solution trouvée est donc optimale, mais la méthode n'est
  * utilisable que pour de petits groupes.
+ *
+ * <p>Critères, dans cet ordre : le moins de personnes jalouses (coût du sujet), puis, à
+ * nombre égal, la plus petite somme des rangs (les personnes les plus proches de leurs
+ * chambres préférées).</p>
  */
 public class SolveurExhaustif implements Solveur {
 
@@ -15,8 +19,10 @@ public class SolveurExhaustif implements Solveur {
 
     /** Meilleure affectation trouvée pendant la recherche en cours. */
     private Affectation meilleure;
-    /** Coût de la meilleure affectation trouvée. */
+    /** Coût (nombre de personnes jalouses) de la meilleure affectation trouvée. */
     private int meilleurCout;
+    /** Somme des rangs de la meilleure affectation trouvée. */
+    private long meilleursRangs;
 
     /**
      * {@inheritDoc}
@@ -31,6 +37,7 @@ public class SolveurExhaustif implements Solveur {
         }
         meilleure = depart.copie();
         meilleurCout = meilleure.cout();
+        meilleursRangs = meilleure.sommeRangs();
         Affectation courante = depart.copie();
         permuter(courante, 0);
         return meilleure;
@@ -44,15 +51,16 @@ public class SolveurExhaustif implements Solveur {
      * @param position indice de la personne dont on choisit la chambre
      */
     private void permuter(Affectation courante, int position) {
-        if (meilleurCout == 0) {
-            return; // impossible de faire mieux
-        }
         Groupe groupe = courante.getGroupe();
         int n = groupe.getNombrePersonnes();
+        if (meilleurCout == 0 && meilleursRangs == n) {
+            return; // personne n'est jaloux et chacun a sa chambre préférée : impossible de faire mieux
+        }
         if (position == n - 1) {
             int cout = courante.cout();
-            if (cout < meilleurCout) {
+            if (cout < meilleurCout || (cout == meilleurCout && courante.sommeRangs() < meilleursRangs)) {
                 meilleurCout = cout;
+                meilleursRangs = courante.sommeRangs();
                 meilleure = courante.copie();
             }
             return;

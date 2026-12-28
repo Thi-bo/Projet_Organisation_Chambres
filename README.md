@@ -48,8 +48,23 @@ Sous Windows, si les accents s'affichent mal dans la console, tapez d'abord `chc
 |---|---|
 | `groupe_figure1.txt` | Groupe de la Figure 1 du sujet (4 personnes) |
 | `grand_groupe_60.txt` | 60 personnes, 212 relations, préférences aléatoires |
-| `erreur_ordre.txt` | Une chambre déclarée après un `deteste` : erreur signalée |
-| `erreur_preferences.txt` | Une chambre non déclarée dans des préférences : erreur signalée |
+| `groupe_sans_conflit.txt` | 5 personnes, aucun `deteste` : personne ne peut être jaloux, seul le confort compte |
+| `groupe_memes_preferences.txt` | 6 personnes en cercle de conflits, toutes avec les mêmes préférences : 3 jaloux au minimum (prouvé par la recherche exhaustive) |
+| `groupe_classe_8.txt` | Classe de 8 élèves, 11 relations : recherche exhaustive (5 jaloux au départ, 1 après) |
+| `groupe_colonie_20.txt` | Colonie de 20 enfants, 43 relations : recuit simulé (13 jaloux au départ, 2 après) |
+| `grand_groupe_120.txt` | 120 personnes, 364 relations, chambres « populaires » (60 jaloux au départ, 2 après) |
+| `erreur_vide.txt` | Fichier vide |
+| `erreur_syntaxe.txt` | Point final manquant (ligne 2) |
+| `erreur_ordre.txt` | Une chambre déclarée après un `deteste` |
+| `erreur_nombre_chambres.txt` | 3 personnes pour 2 chambres |
+| `erreur_doublon.txt` | Une personne déclarée deux fois |
+| `erreur_personne_inconnue.txt` | `deteste` vers une personne non déclarée |
+| `erreur_deteste_soi_meme.txt` | `deteste(B,B)` |
+| `erreur_preferences.txt` | Une chambre non déclarée dans des préférences |
+| `erreur_preferences_incompletes.txt` | Préférences qui ne citent pas toutes les chambres |
+| `erreur_preferences_manquantes.txt` | Une personne sans ligne `preferences` |
+
+Pour chaque fichier d'erreur, le programme affiche la ligne fautive et la raison, puis s'arrête.
 
 `test_input.txt` contient une saisie complète pour le mode manuel :
 `java -jar target/organisation-chambres-1.0-SNAPSHOT.jar < test_input.txt`.
@@ -69,6 +84,7 @@ fr.univpariscite.chambres
 │   ├── SolveurNaif             algorithme 1 du sujet
 │   ├── SolveurExhaustif        recherche exacte pour les petits groupes
 │   ├── SolveurRecuitSimule     algorithme amélioré pour les grands groupes
+│   ├── SolveurConfort          rapproche chacun de ses préférences, sans ajouter de jalousie
 │   └── ResolutionAutomatique   choisit l'algorithme selon la taille du groupe
 ├── fichier
 │   ├── LecteurGroupe           lecture et vérification du fichier texte
@@ -108,7 +124,8 @@ la taille du groupe :
 
 **Jusqu'à 9 personnes : recherche exhaustive** (`SolveurExhaustif`).
 Toutes les affectations possibles (n! ≤ 362 880) sont essayées. La solution est donc
-**optimale**, en moins d'une seconde. La recherche s'arrête dès qu'un coût de 0 est trouvé.
+**optimale**, en moins d'une seconde. À nombre de jaloux égal, elle garde l'affectation
+la plus confortable (voir le critère secondaire plus bas).
 
 **Au-delà : recuit simulé** (`SolveurRecuitSimule`). Il part de l'affectation actuelle et
 corrige les faiblesses de l'algorithme naïf :
@@ -131,13 +148,33 @@ corrige les faiblesses de l'algorithme naïf :
 5. **Descente finale.** Tous les échanges de deux personnes sont essayés, et ceux qui
    améliorent sont appliqués, jusqu'à ce qu'aucun n'améliore plus.
 
+**Critère secondaire : le confort** (`SolveurConfort`). Supprimer la jalousie peut obliger à
+donner à certaines personnes une chambre mal classée dans leurs préférences. Après l'étape
+précédente, on minimise donc la **somme des rangs** des chambres attribuées (1 = chambre
+préférée), avec une règle absolue : un échange qui ajouterait une personne jalouse est
+toujours refusé. Les critères sont donc, dans l'ordre : d'abord le nombre de personnes
+jalouses (le coût du sujet), ensuite seulement le confort. Méthode : recuit simulé sur la
+somme des rangs (variation calculée en O(1), `Affectation.variationRangsEchange`), puis
+descente complète. Le rang moyen est affiché en mode texte et dans la fenêtre.
+
 Le résultat n'est jamais moins bon que l'affectation de départ.
 
 **Résultats mesurés** (voir `SolveurTest`) :
 - sur 15 groupes aléatoires de 7 personnes, le recuit trouve à chaque fois le coût optimal
   calculé par la recherche exhaustive ;
 - sur `exemples/grand_groupe_60.txt`, l'affectation initiale a 11 personnes jalouses ;
-  le recuit trouve une affectation sans aucune personne jalouse en environ 0,1 s.
+  le recuit trouve une affectation sans aucune personne jalouse en environ 0,1 s ;
+- sur ce même fichier, le confort change tout :
+
+  | Affectation           | Jaloux | Rang moyen | Pire rang | Dans leur top 3 |
+  |-----------------------|-------:|-----------:|----------:|----------------:|
+  | initiale (naïve)      |     11 |        4,2 |     33/60 |              44 |
+  | recuit seul           |      0 |        7,4 |     45/60 |              27 |
+  | recuit + confort      |      0 |        3,5 |     16/60 |              38 |
+
+  Personne n'est jaloux, et chacun est en moyenne mieux logé qu'avec l'affectation initiale ;
+- sur des groupes aléatoires de 6 personnes, la recherche exhaustive donne le même résultat
+  qu'une énumération indépendante sur les deux critères (`SolveurTest`).
 
 ---
 
@@ -170,21 +207,27 @@ Le résultat n'est jamais moins bon que l'affectation de départ.
   d'écriture (`IOException`), fin de l'entrée standard.
 
 **Interface graphique (bonus, option `--gui`)**
-- ouverture d'un fichier (sélecteur de fichiers) ou saisie de la description dans un
-  éditeur intégré ; en cas d'erreur, message clair et ligne fautive surlignée ;
-- dessin du graphe : personnes en vert (pas jalouse) ou en rouge (jalouse), relations en
-  rouge quand il y a de la jalousie ; infobulle avec les préférences de chaque personne ;
-- échange des chambres en cliquant sur deux personnes du graphe, ou en sélectionnant deux
-  lignes du tableau ;
+- trois actions principales : **Ouvrir un fichier**, **Enregistrer la solution**,
+  **Trouver la meilleure répartition** (notre algorithme) ;
+- au chargement, un message explique que la répartition affichée est la solution naïve
+  et donne son nombre de personnes jalouses ;
+- une fois la meilleure répartition trouvée, le bouton principal devient
+  **Revenir à la solution naïve**, pour comparer avant / après en un clic ;
+- menu **Résolution** : lancer l'algorithme naïf du sujet pour comparer (il part toujours
+  de la répartition de départ) et revenir à la répartition de départ ;
+- saisie de la description dans un éditeur intégré avec numéros de ligne ; en cas
+  d'erreur, message clair et ligne fautive surlignée ;
+- dessin du graphe : personnes en vert (pas jalouse) ou en rouge (jalouse), flèche rouge
+  vers la personne enviée ; infobulle avec les préférences de chaque personne ;
+- échange manuel des chambres en cliquant sur deux personnes du graphe ;
 - tableau : chambre, rang de la chambre dans les préférences, personnes enviées ;
-- solution naïve, résolution automatique (algorithme amélioré ou naïf au choix), lancée en
-  arrière-plan (la fenêtre reste utilisable) ;
+- résolution lancée en arrière-plan (la fenêtre reste utilisable) ;
 - sauvegarde au même format que l'interface texte, avec les mêmes protections.
 
 **Qualité**
 - Javadoc complète (classes, attributs et méthodes, y compris privés) ;
 - compilation sans warning (`-Xlint:all`) ;
-- 37 tests unitaires JUnit 5 (`mvn test`) : modèle, coût et exemples du sujet,
+- 42 tests unitaires JUnit 5 (`mvn test`) : modèle, coût et exemples du sujet,
   algorithmes, lecture de fichiers valides et invalides, sauvegarde.
 
 ### Limites connues

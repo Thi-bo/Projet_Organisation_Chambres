@@ -67,6 +67,81 @@ class SolveurTest {
         assertTrue(recuit <= naif, "recuit " + recuit + " > naïf " + naif);
     }
 
+    /** L'étape de confort n'ajoute jamais de personne jalouse et ne dégrade jamais les rangs. */
+    @Test
+    void confortNAjouteJamaisDeJalousie() {
+        Random hasard = new Random(11);
+        for (int i = 0; i < 10; i++) {
+            Groupe groupe = Exemples.aleatoire(40, 0.15, hasard);
+            Affectation depart = new SolveurRecuitSimule(50_000, 300, new Random(i)).resoudre(Affectation.naive(groupe));
+            Affectation resultat = new SolveurConfort(100_000, 300, new Random(i)).resoudre(depart);
+            assertTrue(resultat.cout() <= depart.cout(), "jalousie ajoutée, groupe n°" + i);
+            if (resultat.cout() == depart.cout()) {
+                assertTrue(resultat.sommeRangs() <= depart.sommeRangs(), "rangs dégradés, groupe n°" + i);
+            }
+        }
+    }
+
+    /** Sur un grand groupe, le confort rapproche nettement les personnes de leurs préférences. */
+    @Test
+    void confortAmelioreLesRangs() {
+        Groupe groupe = Exemples.aleatoire(60, 0.12, new Random(5));
+        Affectation apresRecuit = new SolveurRecuitSimule(200_000, 1_000, new Random(5)).resoudre(Affectation.naive(groupe));
+        Affectation apresConfort = new SolveurConfort(400_000, 1_000, new Random(5)).resoudre(apresRecuit);
+        assertTrue(apresConfort.cout() <= apresRecuit.cout());
+        assertTrue(apresConfort.sommeRangs() < apresRecuit.sommeRangs(),
+                apresConfort.sommeRangs() + " >= " + apresRecuit.sommeRangs());
+    }
+
+    /**
+     * La recherche exhaustive est optimale sur les deux critères : comparée à une énumération
+     * indépendante de toutes les affectations, elle a le minimum de jaloux et, parmi celles-ci,
+     * la plus petite somme des rangs.
+     */
+    @Test
+    void exhaustifOptimalSurLesDeuxCriteres() {
+        Random hasard = new Random(99);
+        for (int i = 0; i < 8; i++) {
+            Groupe groupe = Exemples.aleatoire(6, 0.4, hasard);
+            Affectation resultat = new SolveurExhaustif().resoudre(Affectation.naive(groupe));
+            long[] meilleur = {Long.MAX_VALUE, Long.MAX_VALUE};
+            enumerer(groupe, new int[6], new boolean[6], 0, meilleur);
+            assertEquals(meilleur[0], resultat.cout(), "jaloux, groupe n°" + i);
+            assertEquals(meilleur[1], resultat.sommeRangs(), "rangs, groupe n°" + i);
+        }
+    }
+
+    /**
+     * Énumère toutes les affectations et retient le meilleur couple (jaloux, somme des rangs).
+     *
+     * @param groupe   groupe concerné
+     * @param chambres affectation en construction
+     * @param prises   chambres déjà attribuées
+     * @param p        personne dont on choisit la chambre
+     * @param meilleur meilleur couple trouvé (modifié)
+     */
+    private static void enumerer(Groupe groupe, int[] chambres, boolean[] prises, int p, long[] meilleur) {
+        int n = chambres.length;
+        if (p == n) {
+            Affectation a = new Affectation(groupe, chambres);
+            long cout = a.cout();
+            long rangs = a.sommeRangs();
+            if (cout < meilleur[0] || (cout == meilleur[0] && rangs < meilleur[1])) {
+                meilleur[0] = cout;
+                meilleur[1] = rangs;
+            }
+            return;
+        }
+        for (int c = 0; c < n; c++) {
+            if (!prises[c]) {
+                prises[c] = true;
+                chambres[p] = c;
+                enumerer(groupe, chambres, prises, p + 1, meilleur);
+                prises[c] = false;
+            }
+        }
+    }
+
     /** Sans aucune relation, personne n'est jaloux et la solution reste valable. */
     @Test
     void groupeSansRelation() {

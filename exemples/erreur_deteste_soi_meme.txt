@@ -1,0 +1,7 @@
+personne(A).
+personne(B).
+chambre(c1).
+chambre(c2).
+deteste(B,B).
+preferences(A,c1,c2).
+preferences(B,c2,c1).

@@ -23,10 +23,8 @@ import java.util.concurrent.ExecutionException;
 
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -60,6 +58,7 @@ import fr.univpariscite.chambres.algorithme.SolveurNaif;
 import fr.univpariscite.chambres.fichier.EcrivainSolution;
 import fr.univpariscite.chambres.fichier.FormatFichierException;
 import fr.univpariscite.chambres.fichier.LecteurGroupe;
+import fr.univpariscite.chambres.interfaceutilisateur.Affichage;
 import fr.univpariscite.chambres.modele.Affectation;
 import fr.univpariscite.chambres.modele.Groupe;
 
@@ -74,10 +73,10 @@ public class FenetrePrincipale {
     private static final String CHEMIN_LOGO = "/images/logo.png";
     /** Nombre de tentatives de l'algorithme naïf lancé depuis l'interface. */
     private static final int TENTATIVES_NAIF = 10_000;
-    /** Libellé du choix « algorithme amélioré ». */
-    private static final String ALGO_AMELIORE = "Amélioré (exhaustif ≤ 9 personnes, sinon recuit simulé)";
-    /** Libellé du choix « algorithme naïf du sujet ». */
-    private static final String ALGO_NAIF = "Naïf du sujet (k = " + TENTATIVES_NAIF + ")";
+    /** Libellé du bouton principal. */
+    private static final String LIBELLE_RESOUDRE = "Trouver la meilleure répartition";
+    /** Libellé du bouton principal une fois la meilleure répartition trouvée. */
+    private static final String LIBELLE_RETOUR = "Revenir à la solution naïve";
     /** Exemple affiché quand on crée un nouveau groupe : Figure 1 du sujet. */
     private static final String EXEMPLE = String.join("\n",
             "personne(A).", "personne(B).", "personne(C).", "personne(D).",
@@ -106,16 +105,14 @@ public class FenetrePrincipale {
     private final JLabel sousTitre;
     /** Barre d'état (messages d'information). */
     private final JLabel barreEtat;
-    /** Choix de l'algorithme de résolution. */
-    private final JComboBox<String> choixAlgorithme;
-    /** Bouton de résolution automatique. */
-    private final JButton boutonResoudre;
-    /** Bouton de retour à la solution naïve. */
-    private final JButton boutonNaive;
-    /** Bouton d'échange des deux lignes sélectionnées du tableau. */
-    private final JButton boutonEchanger;
-    /** Bouton de sauvegarde de la solution. */
+    /** Bouton principal : lance notre algorithme, ou ramène à la solution naïve une fois l'optimisation faite. */
+    private final BoutonPlat boutonResoudre;
+    /** Bouton d'enregistrement de la solution. */
     private final JButton boutonSauvegarder;
+    /** Menu « Résolution » (désactivé sans groupe ou pendant un calcul). */
+    private final JMenu menuResolution;
+    /** Entrée « Enregistrer la solution » du menu Fichier. */
+    private final JMenuItem itemSauvegarder;
     /** Sélecteur de fichiers, partagé pour retrouver le dernier dossier utilisé. */
     private final JFileChooser selecteur;
     /** Affectation actuelle ({@code null} tant qu'aucun groupe n'est chargé). */
@@ -124,6 +121,8 @@ public class FenetrePrincipale {
     private File fichierSource;
     /** {@code true} pendant une résolution automatique. */
     private boolean calculEnCours;
+    /** {@code true} si la répartition affichée vient de notre algorithme (le bouton principal propose alors le retour). */
+    private boolean optimisee;
 
     /**
      * Construit la fenêtre (sans l'afficher). À appeler depuis le thread graphique de Swing.
@@ -156,12 +155,11 @@ public class FenetrePrincipale {
         barreEtat = new JLabel(" ");
         barreEtat.setFont(Theme.police(Font.PLAIN, 12f));
         barreEtat.setForeground(Theme.TEXTE_DOUX);
-        choixAlgorithme = new JComboBox<>(new String[] {ALGO_AMELIORE, ALGO_NAIF});
-        choixAlgorithme.setFont(Theme.police(Font.PLAIN, 13f));
-        boutonResoudre = new BoutonPlat("Résolution automatique", BoutonPlat.Variante.PRINCIPAL);
-        boutonNaive = new BoutonPlat("Solution naïve", BoutonPlat.Variante.SECONDAIRE);
-        boutonEchanger = new BoutonPlat("Échanger les 2 personnes sélectionnées", BoutonPlat.Variante.SECONDAIRE);
-        boutonSauvegarder = new BoutonPlat("Sauvegarder", BoutonPlat.Variante.SECONDAIRE);
+        boutonResoudre = new BoutonPlat(LIBELLE_RESOUDRE, BoutonPlat.Variante.PRINCIPAL);
+        boutonSauvegarder = new BoutonPlat("Enregistrer la solution", BoutonPlat.Variante.SECONDAIRE);
+        boutonSauvegarder.setToolTipText("Enregistre le groupe et la répartition actuelle dans un fichier texte");
+        menuResolution = new JMenu("Résolution");
+        itemSauvegarder = new JMenuItem("Enregistrer la solution…");
         selecteur = new JFileChooser(new File("."));
         selecteur.setFileFilter(new FileNameExtensionFilter("Fichiers texte (*.txt)", "txt"));
 
@@ -233,25 +231,36 @@ public class FenetrePrincipale {
     }
 
     /**
-     * @return la barre de menus (Fichier, Aide)
+     * @return la barre de menus (Fichier, Résolution, Aide)
      */
     private JMenuBar creerMenus() {
         JMenu menuFichier = new JMenu("Fichier");
-        JMenuItem nouveau = new JMenuItem("Nouveau groupe (à partir d'un exemple)");
-        nouveau.addActionListener(e -> nouveauGroupe());
-        JMenuItem ouvrir = new JMenuItem("Ouvrir un groupe…");
+        JMenuItem ouvrir = new JMenuItem("Ouvrir un fichier…");
         ouvrir.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, KeyEvent.CTRL_DOWN_MASK));
         ouvrir.addActionListener(e -> choisirEtOuvrir());
-        JMenuItem sauvegarder = new JMenuItem("Sauvegarder la solution…");
-        sauvegarder.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, KeyEvent.CTRL_DOWN_MASK));
-        sauvegarder.addActionListener(e -> sauvegarder());
+        JMenuItem nouveau = new JMenuItem("Nouveau groupe (à partir de l'exemple du sujet)");
+        nouveau.addActionListener(e -> nouveauGroupe());
+        itemSauvegarder.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, KeyEvent.CTRL_DOWN_MASK));
+        itemSauvegarder.addActionListener(e -> sauvegarder());
         JMenuItem quitter = new JMenuItem("Quitter");
         quitter.addActionListener(e -> fenetre.dispose());
-        menuFichier.add(nouveau);
         menuFichier.add(ouvrir);
-        menuFichier.add(sauvegarder);
+        menuFichier.add(nouveau);
+        menuFichier.add(itemSauvegarder);
         menuFichier.addSeparator();
         menuFichier.add(quitter);
+
+        JMenuItem ameliore = new JMenuItem(LIBELLE_RESOUDRE + " (notre algorithme)");
+        ameliore.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, KeyEvent.CTRL_DOWN_MASK));
+        ameliore.addActionListener(e -> resoudre(false));
+        JMenuItem naif = new JMenuItem("Lancer l'algorithme naïf du sujet (pour comparer)");
+        naif.addActionListener(e -> resoudre(true));
+        JMenuItem depart = new JMenuItem(LIBELLE_RETOUR);
+        depart.addActionListener(e -> appliquerSolutionNaive());
+        menuResolution.add(ameliore);
+        menuResolution.add(naif);
+        menuResolution.addSeparator();
+        menuResolution.add(depart);
 
         JMenu menuAide = new JMenu("Aide");
         JMenuItem aide = new JMenuItem("Mode d'emploi");
@@ -260,6 +269,7 @@ public class FenetrePrincipale {
 
         JMenuBar barre = new JMenuBar();
         barre.add(menuFichier);
+        barre.add(menuResolution);
         barre.add(menuAide);
         return barre;
     }
@@ -306,39 +316,28 @@ public class FenetrePrincipale {
     }
 
     /**
-     * @return la barre d'actions (ouverture, sauvegarde, solution naïve, algorithme, résolution)
+     * @return la barre d'actions : ouvrir, enregistrer, et l'action principale (résoudre)
      */
     private JPanel creerBarreOutils() {
-        BoutonPlat boutonOuvrir = new BoutonPlat("Ouvrir…", BoutonPlat.Variante.SECONDAIRE);
+        BoutonPlat boutonOuvrir = new BoutonPlat("Ouvrir un fichier", BoutonPlat.Variante.SECONDAIRE);
+        boutonOuvrir.setToolTipText("Charge un fichier de description de groupe (.txt)");
         boutonOuvrir.addActionListener(e -> choisirEtOuvrir());
-        BoutonPlat boutonNouveau = new BoutonPlat("Nouveau", BoutonPlat.Variante.SECONDAIRE);
-        boutonNouveau.addActionListener(e -> nouveauGroupe());
-        boutonNaive.addActionListener(e -> appliquerSolutionNaive());
-        boutonResoudre.addActionListener(e -> resoudre());
+        boutonResoudre.addActionListener(e -> actionPrincipale());
         boutonSauvegarder.addActionListener(e -> sauvegarder());
 
         JPanel fichier = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         fichier.setOpaque(false);
         fichier.add(boutonOuvrir);
-        fichier.add(boutonNouveau);
         fichier.add(boutonSauvegarder);
-
-        JLabel libelle = new JLabel("Algorithme");
-        libelle.setFont(Theme.police(Font.BOLD, 13f));
-        libelle.setForeground(Theme.TEXTE_DOUX);
-        JPanel resolution = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        resolution.setOpaque(false);
-        resolution.add(boutonNaive);
-        resolution.add(Box.createHorizontalStrut(10));
-        resolution.add(libelle);
-        resolution.add(choixAlgorithme);
-        resolution.add(boutonResoudre);
+        JPanel action = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        action.setOpaque(false);
+        action.add(boutonResoudre);
 
         JPanel barre = new JPanel(new BorderLayout());
         barre.setOpaque(false);
         barre.setBorder(BorderFactory.createEmptyBorder(6, 0, 10, 0));
         barre.add(fichier, BorderLayout.WEST);
-        barre.add(resolution, BorderLayout.EAST);
+        barre.add(action, BorderLayout.EAST);
         return barre;
     }
 
@@ -348,7 +347,7 @@ public class FenetrePrincipale {
      */
     private static JTable creerTable(ModeleTableAffectation modele) {
         JTable tableau = new JTable(modele);
-        tableau.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        tableau.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tableau.setDefaultRenderer(Object.class, new RenduCelluleAffectation(modele));
         tableau.setRowHeight(30);
         tableau.setShowVerticalLines(false);
@@ -369,14 +368,12 @@ public class FenetrePrincipale {
      * @return l'onglet montrant le graphe et le tableau de l'affectation, chacun dans une carte
      */
     private JPanel creerOngletAffectation() {
-        boutonEchanger.addActionListener(e -> echangerLignesSelectionnees());
         JScrollPane defilement = new JScrollPane(table);
         defilement.setBorder(BorderFactory.createLineBorder(Theme.BORDURE));
         defilement.getViewport().setBackground(Theme.CARTE);
-        JPanel contenuTable = new JPanel(new BorderLayout(0, 10));
+        JPanel contenuTable = new JPanel(new BorderLayout());
         contenuTable.setOpaque(false);
         contenuTable.add(defilement, BorderLayout.CENTER);
-        contenuTable.add(boutonEchanger, BorderLayout.SOUTH);
 
         JPanel legende = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
         legende.setOpaque(false);
@@ -433,10 +430,9 @@ public class FenetrePrincipale {
      * @return l'onglet d'édition de la description du groupe, avec numéros de ligne
      */
     private JPanel creerOngletDescription() {
-        BoutonPlat valider = new BoutonPlat("Vérifier et charger", BoutonPlat.Variante.PRINCIPAL);
+        BoutonPlat valider = new BoutonPlat("Charger ce groupe", BoutonPlat.Variante.PRINCIPAL);
+        valider.setToolTipText("Vérifie la description ; en cas d'erreur, la ligne fautive est surlignée");
         valider.addActionListener(e -> chargerDepuisEditeur());
-        BoutonPlat exemple = new BoutonPlat("Insérer l'exemple du sujet", BoutonPlat.Variante.SECONDAIRE);
-        exemple.addActionListener(e -> nouveauGroupe());
         JLabel explication = new JLabel("<html>Ordre : <b>personne(...)</b>, puis <b>chambre(...)</b>, puis "
                 + "<b>deteste(p1,p2)</b>, puis <b>preferences(personne,ch1,ch2,...)</b>. "
                 + "Une ligne par élément, terminée par un point.</html>");
@@ -449,7 +445,6 @@ public class FenetrePrincipale {
         JPanel boutons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         boutons.setOpaque(false);
         boutons.add(valider);
-        boutons.add(exemple);
         JPanel contenu = new JPanel(new BorderLayout(0, 10));
         contenu.setOpaque(false);
         contenu.add(explication, BorderLayout.NORTH);
@@ -483,7 +478,7 @@ public class FenetrePrincipale {
         editeur.setText(EXEMPLE);
         editeur.setCaretPosition(0);
         onglets.setSelectedIndex(1);
-        barreEtat.setText("Modifiez la description puis cliquez sur « Vérifier et charger ».");
+        barreEtat.setText("Modifiez la description puis cliquez sur « Charger ce groupe ».");
     }
 
     /**
@@ -565,10 +560,13 @@ public class FenetrePrincipale {
         try {
             Groupe groupe = LecteurGroupe.lire(new StringReader(texte));
             affectation = Affectation.naive(groupe);
+            optimisee = false;
             rafraichir();
             onglets.setSelectedIndex(0);
             barreEtat.setText("Groupe chargé : " + groupe.getNombrePersonnes() + " personne(s), "
                     + groupe.getNombreRelations() + " relation(s). Solution naïve affichée.");
+            // après l'affichage de la fenêtre, pour que le message apparaisse par-dessus le groupe chargé
+            SwingUtilities.invokeLater(this::annoncerSolutionNaive);
             return true;
         } catch (FormatFichierException e) {
             onglets.setSelectedIndex(1);
@@ -578,6 +576,38 @@ public class FenetrePrincipale {
             erreur("Erreur de lecture", "La description n'a pas pu être lue.");
         }
         return false;
+    }
+
+    /**
+     * Explique, juste après le chargement, que la répartition affichée est la solution naïve.
+     */
+    private void annoncerSolutionNaive() {
+        if (affectation == null) {
+            return;
+        }
+        Groupe groupe = affectation.getGroupe();
+        int cout = affectation.cout();
+        String resultat = cout == 0
+                ? "Personne n'est jaloux : c'est déjà la meilleure répartition possible."
+                : "Résultat : <b>" + cout + " personne(s) jalouse(s)</b> sur " + groupe.getNombrePersonnes()
+                        + ".<br><br>Cliquez sur <b>« " + LIBELLE_RESOUDRE + " »</b> pour l'améliorer.";
+        JOptionPane.showMessageDialog(fenetre, "<html><body style='width:340px'>"
+                + "<b>Groupe chargé :</b> " + descriptionGroupe() + ".<br><br>"
+                + "La répartition affichée est la <b>solution naïve</b> : chaque personne, dans l'ordre, "
+                + "prend sa chambre préférée encore libre.<br><br>" + resultat + "</body></html>",
+                "Solution naïve", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /**
+     * Action du bouton principal : lance notre algorithme, ou revient à la solution naïve
+     * si la répartition affichée vient déjà de notre algorithme.
+     */
+    private void actionPrincipale() {
+        if (optimisee) {
+            appliquerSolutionNaive();
+        } else {
+            resoudre(false);
+        }
     }
 
     /**
@@ -607,8 +637,10 @@ public class FenetrePrincipale {
             return;
         }
         affectation = Affectation.naive(affectation.getGroupe());
+        optimisee = false;
         rafraichir();
-        barreEtat.setText("Solution naïve : chaque personne prend sa chambre préférée encore libre.");
+        barreEtat.setText("Retour à la solution naïve (chaque personne prend sa chambre préférée encore libre) : "
+                + affectation.cout() + " personne(s) jalouse(s).");
     }
 
     /**
@@ -623,6 +655,7 @@ public class FenetrePrincipale {
         }
         int avant = affectation.cout();
         affectation.echanger(p1, p2);
+        optimisee = false;
         rafraichir();
         Groupe groupe = affectation.getGroupe();
         barreEtat.setText("Chambres échangées entre " + groupe.getNomPersonne(p1) + " et "
@@ -630,34 +663,24 @@ public class FenetrePrincipale {
     }
 
     /**
-     * Échange les chambres des deux personnes sélectionnées dans le tableau.
+     * Lance un algorithme de résolution en arrière-plan, pour que la fenêtre reste réactive.
+     * Notre algorithme part de la répartition affichée (il ne peut que l'améliorer) ;
+     * l'algorithme naïf, utilisé pour comparer, part toujours de la répartition de départ.
+     *
+     * @param naif {@code true} pour l'algorithme naïf du sujet, {@code false} pour notre algorithme
      */
-    private void echangerLignesSelectionnees() {
-        int[] lignes = table.getSelectedRows();
-        if (lignes.length != 2) {
-            erreur("Sélection incorrecte", "Sélectionnez exactement deux personnes dans le tableau "
-                    + "(clic puis Ctrl+clic), ou cliquez sur deux personnes dans le graphe.");
-            return;
-        }
-        echanger(table.convertRowIndexToModel(lignes[0]), table.convertRowIndexToModel(lignes[1]));
-    }
-
-    /**
-     * Lance l'algorithme choisi en arrière-plan, pour que la fenêtre reste réactive.
-     */
-    private void resoudre() {
+    private void resoudre(boolean naif) {
         if (affectation == null || calculEnCours) {
             return;
         }
-        Solveur solveur = ALGO_NAIF.equals(choixAlgorithme.getSelectedItem())
-                ? new SolveurNaif(TENTATIVES_NAIF, new Random())
-                : new ResolutionAutomatique();
-        Affectation depart = affectation.copie();
+        Solveur solveur = naif ? new SolveurNaif(TENTATIVES_NAIF, new Random()) : new ResolutionAutomatique();
+        Affectation depart = naif ? Affectation.naive(affectation.getGroupe()) : affectation.copie();
+        String origine = naif ? " depuis la répartition de départ" : "";
         int coutAvant = depart.cout();
         long debut = System.currentTimeMillis();
         calculEnCours = true;
         rafraichir();
-        barreEtat.setText("Recherche d'une meilleure affectation en cours…");
+        barreEtat.setText("Recherche en cours…");
 
         new SwingWorker<Affectation, Void>() {
             @Override
@@ -670,8 +693,9 @@ public class FenetrePrincipale {
                 calculEnCours = false;
                 try {
                     affectation = get();
-                    barreEtat.setText("Algorithme : " + solveur.getNom() + " - " + coutAvant + " → "
-                            + affectation.cout() + " personne(s) jalouse(s) en "
+                    optimisee = !naif;
+                    barreEtat.setText("Terminé (" + solveur.getNom() + origine + ") : " + coutAvant + " → "
+                            + affectation.cout() + " personne(s) jalouse(s), en "
                             + (System.currentTimeMillis() - debut) + " ms.");
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -745,11 +769,20 @@ public class FenetrePrincipale {
         modeleTable.setAffectation(affectation);
         boolean actif = affectation != null && !calculEnCours;
         boutonResoudre.setEnabled(actif);
-        boutonNaive.setEnabled(actif);
-        boutonEchanger.setEnabled(actif);
         boutonSauvegarder.setEnabled(actif);
-        choixAlgorithme.setEnabled(actif);
-        boutonResoudre.setText(calculEnCours ? "Recherche en cours…" : "Résolution automatique");
+        menuResolution.setEnabled(actif);
+        itemSauvegarder.setEnabled(actif);
+        if (calculEnCours) {
+            boutonResoudre.setText("Recherche en cours…");
+        } else if (optimisee) {
+            boutonResoudre.setText(LIBELLE_RETOUR);
+            boutonResoudre.setVariante(BoutonPlat.Variante.SECONDAIRE);
+            boutonResoudre.setToolTipText("Affiche de nouveau la solution naïve, pour comparer");
+        } else {
+            boutonResoudre.setText(LIBELLE_RESOUDRE);
+            boutonResoudre.setVariante(BoutonPlat.Variante.PRINCIPAL);
+            boutonResoudre.setToolTipText("Cherche la répartition avec le moins de personnes jalouses");
+        }
         if (affectation == null) {
             scoreValeur.setText("–");
             scoreValeur.setForeground(Theme.TEXTE_DOUX);
@@ -759,8 +792,8 @@ public class FenetrePrincipale {
             int n = affectation.getGroupe().getNombrePersonnes();
             scoreValeur.setText(cout + " / " + n);
             scoreValeur.setForeground(cout == 0 ? Theme.SEREINE : Theme.JALOUSE);
-            scoreDetail.setText(cout == 0 ? "Aucune jalousie, bravo !"
-                    : (n - cout) + " personne(s) satisfaite(s)");
+            scoreDetail.setText("Rang moyen des chambres : " + Affichage.formaterRang(affectation.rangMoyen()));
+            scoreDetail.setToolTipText("1 = chaque personne a sa chambre préférée ; plus c'est bas, mieux c'est");
         }
     }
 
@@ -769,12 +802,13 @@ public class FenetrePrincipale {
      */
     private void afficherAide() {
         JOptionPane.showMessageDialog(fenetre, "<html>"
-                + "1. Ouvrez un fichier de groupe (Fichier > Ouvrir), ou saisissez-le dans l'onglet "
-                + "« Description du groupe ».<br>"
-                + "2. La solution naïve est calculée automatiquement.<br>"
-                + "3. Échangez des chambres en cliquant sur deux personnes du graphe, ou lancez la "
-                + "« Résolution automatique ».<br>"
-                + "4. Enregistrez le résultat avec « Sauvegarder la solution ».<br><br>"
+                + "1. <b>Ouvrir un fichier</b> : une première répartition est calculée automatiquement.<br>"
+                + "2. <b>" + LIBELLE_RESOUDRE + "</b> : le programme cherche la répartition "
+                + "avec le moins de personnes jalouses.<br>"
+                + "3. <b>Enregistrer la solution</b> : sauvegarde le résultat dans un fichier texte.<br><br>"
+                + "Vous pouvez aussi échanger deux chambres à la main en cliquant sur deux personnes du graphe.<br>"
+                + "Le menu <b>Résolution</b> permet de comparer avec l'algorithme naïf du sujet "
+                + "et de revenir à la répartition de départ.<br><br>"
                 + "Une personne est jalouse si quelqu'un qu'elle n'aime pas a une chambre qu'elle préfère à la sienne."
                 + "</html>", "Mode d'emploi", JOptionPane.INFORMATION_MESSAGE);
     }

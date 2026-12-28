@@ -1,0 +1,8 @@
+personne(A).
+personne(B).
+personne(A).
+chambre(c1).
+chambre(c2).
+chambre(c3).
+preferences(A,c1,c2,c3).
+preferences(B,c3,c2,c1).

@@ -33,7 +33,7 @@ public class BoutonPlat extends JButton {
     }
 
     /** Apparence du bouton. */
-    private final Variante variante;
+    private Variante variante;
 
     /**
      * @param texte    libellé du bouton
@@ -50,6 +50,16 @@ public class BoutonPlat extends JButton {
         setOpaque(false);
         setRolloverEnabled(true);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    }
+
+    /**
+     * Change l'apparence du bouton (par exemple quand son action change).
+     *
+     * @param variante nouvelle apparence
+     */
+    public void setVariante(Variante variante) {
+        this.variante = variante;
+        repaint();
     }
 
     /**
