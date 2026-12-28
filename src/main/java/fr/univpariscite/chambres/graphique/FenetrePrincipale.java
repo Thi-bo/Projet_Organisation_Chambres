@@ -1,13 +1,10 @@
 package fr.univpariscite.chambres.graphique;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
-import java.awt.Image;
+import java.awt.Insets;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
@@ -23,7 +20,6 @@ import java.util.concurrent.ExecutionException;
 
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
@@ -47,9 +43,6 @@ import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.WindowConstants;
 import javax.swing.filechooser.FileNameExtensionFilter;
-import javax.swing.plaf.basic.BasicSplitPaneDivider;
-import javax.swing.plaf.basic.BasicSplitPaneUI;
-import javax.swing.table.JTableHeader;
 import javax.swing.text.BadLocationException;
 
 import fr.univpariscite.chambres.algorithme.ResolutionAutomatique;
@@ -77,6 +70,8 @@ public class FenetrePrincipale {
     private static final String LIBELLE_RESOUDRE = "Trouver la meilleure répartition";
     /** Libellé du bouton principal une fois la meilleure répartition trouvée. */
     private static final String LIBELLE_RETOUR = "Revenir à la solution naïve";
+    /** Membres de l'équipe, affichés dans le menu Aide. */
+    private static final String[] MEMBRES = {"HOUNDJO Thibaut", "Ding Pierrick", "zinsou Beryl"};
     /** Exemple affiché quand on crée un nouveau groupe : Figure 1 du sujet. */
     private static final String EXEMPLE = String.join("\n",
             "personne(A).", "personne(B).", "personne(C).", "personne(D).",
@@ -97,16 +92,14 @@ public class FenetrePrincipale {
     private final JTable table;
     /** Zone d'édition de la description du groupe. */
     private final JTextArea editeur;
-    /** Grand chiffre du bandeau : nombre de personnes jalouses. */
-    private final JLabel scoreValeur;
-    /** Texte sous le score (« sur n personnes », « Aucune jalousie »…). */
-    private final JLabel scoreDetail;
-    /** Sous-titre du bandeau : nom du fichier ou du groupe chargé. */
-    private final JLabel sousTitre;
-    /** Barre d'état (messages d'information). */
+    /** Indicateur du haut : nombre de personnes jalouses. */
+    private final JLabel valeurJaloux;
+    /** Indicateur du haut : rang moyen des chambres obtenues dans les préférences (1 = chambre préférée). */
+    private final JLabel valeurChoix;
+    /** Partie gauche de la barre d'état (messages d'information). */
     private final JLabel barreEtat;
     /** Bouton principal : lance notre algorithme, ou ramène à la solution naïve une fois l'optimisation faite. */
-    private final BoutonPlat boutonResoudre;
+    private final JButton boutonResoudre;
     /** Bouton d'enregistrement de la solution. */
     private final JButton boutonSauvegarder;
     /** Menu « Résolution » (désactivé sans groupe ou pendant un calcul). */
@@ -148,20 +141,11 @@ public class FenetrePrincipale {
         editeur.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
         editeur.setSelectionColor(Theme.JALOUSE_CLAIR);
         editeur.setSelectedTextColor(Theme.TEXTE);
-        scoreValeur = new JLabel("–");
-        scoreValeur.setFont(Theme.police(Font.BOLD, 30f));
-        scoreDetail = new JLabel(" ");
-        scoreDetail.setFont(Theme.police(Font.PLAIN, 12f));
-        scoreDetail.setForeground(Theme.TEXTE_DOUX);
-        sousTitre = new JLabel("Aucun groupe chargé");
-        sousTitre.setFont(Theme.police(Font.PLAIN, 13f));
-        sousTitre.setForeground(new Color(205, 220, 240));
-        sousTitre.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 12));
+        valeurJaloux = new JLabel("-");
+        valeurChoix = new JLabel("-");
         barreEtat = new JLabel(" ");
-        barreEtat.setFont(Theme.police(Font.PLAIN, 12f));
-        barreEtat.setForeground(Theme.TEXTE_DOUX);
-        boutonResoudre = new BoutonPlat(LIBELLE_RESOUDRE, BoutonPlat.Variante.PRINCIPAL);
-        boutonSauvegarder = new BoutonPlat("Enregistrer la solution", BoutonPlat.Variante.SECONDAIRE);
+        boutonResoudre = new JButton(LIBELLE_RESOUDRE);
+        boutonSauvegarder = new JButton("Enregistrer la solution");
         boutonSauvegarder.setToolTipText("Enregistre le groupe et la répartition actuelle dans un fichier texte");
         menuResolution = new JMenu("Résolution");
         itemSauvegarder = new JMenuItem("Enregistrer la solution…");
@@ -169,18 +153,14 @@ public class FenetrePrincipale {
         selecteur.setFileFilter(new FileNameExtensionFilter("Fichiers texte (*.txt)", "txt"));
 
         onglets = new JTabbedPane();
-        onglets.setFont(Theme.police(Font.BOLD, 13f));
         onglets.addTab("Affectation", creerOngletAffectation());
         onglets.addTab("Description du groupe", creerOngletDescription());
         JPanel centre = new JPanel(new BorderLayout());
-        centre.setBackground(Theme.FOND);
-        centre.setBorder(BorderFactory.createEmptyBorder(6, 12, 0, 12));
-        centre.add(creerBarreOutils(), BorderLayout.NORTH);
+        centre.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
         centre.add(onglets, BorderLayout.CENTER);
 
         fenetre.setJMenuBar(creerMenus());
-        fenetre.getContentPane().setBackground(Theme.FOND);
-        fenetre.add(creerBandeau(logo), BorderLayout.NORTH);
+        fenetre.add(creerBarreOutils(), BorderLayout.NORTH);
         fenetre.add(centre, BorderLayout.CENTER);
         fenetre.add(creerBarreBas(), BorderLayout.SOUTH);
         fenetre.setMinimumSize(new Dimension(900, 600));
@@ -271,6 +251,9 @@ public class FenetrePrincipale {
         JMenuItem aide = new JMenuItem("Mode d'emploi");
         aide.addActionListener(e -> afficherAide());
         menuAide.add(aide);
+        JMenuItem membres = new JMenuItem("Membres de l'équipe");
+        membres.addActionListener(e -> afficherMembres());
+        menuAide.add(membres);
 
         JMenuBar barre = new JMenuBar();
         barre.add(menuFichier);
@@ -280,70 +263,62 @@ public class FenetrePrincipale {
     }
 
     /**
-     * @param logo logo de l'application, ou {@code null}
-     * @return le bandeau d'en-tête : logo, titre, groupe chargé et carte du score
-     */
-    private JPanel creerBandeau(BufferedImage logo) {
-        JLabel titre = new JLabel("Organisation des chambres");
-        titre.setFont(Theme.police(Font.BOLD, 22f));
-        titre.setForeground(Color.WHITE);
-        JPanel textes = new JPanel(new GridLayout(2, 1));
-        textes.setOpaque(false);
-        textes.add(titre);
-        textes.add(sousTitre);
-
-        JPanel gauche = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
-        gauche.setOpaque(false);
-        if (logo != null) {
-            gauche.add(new JLabel(new ImageIcon(logo.getScaledInstance(52, 52, Image.SCALE_SMOOTH))));
-        }
-        gauche.add(textes);
-
-        JLabel intitule = new JLabel("Personnes jalouses");
-        intitule.setFont(Theme.police(Font.BOLD, 12f));
-        intitule.setForeground(Theme.TEXTE_DOUX);
-        JPanel score = new JPanel(new BorderLayout());
-        score.setOpaque(false);
-        score.add(intitule, BorderLayout.NORTH);
-        score.add(scoreValeur, BorderLayout.CENTER);
-        score.add(scoreDetail, BorderLayout.SOUTH);
-        PanneauCarte carteScore = new PanneauCarte(null, score);
-        carteScore.setPreferredSize(new Dimension(220, 98));
-        JPanel droite = new JPanel(new GridBagLayout());
-        droite.setOpaque(false);
-        droite.add(carteScore);
-
-        PanneauDegrade bandeau = new PanneauDegrade(new BorderLayout());
-        bandeau.setBorder(BorderFactory.createEmptyBorder(14, 18, 14, 18));
-        bandeau.add(gauche, BorderLayout.WEST);
-        bandeau.add(droite, BorderLayout.EAST);
-        return bandeau;
-    }
-
-    /**
-     * @return la barre d'actions : ouvrir, enregistrer, et l'action principale (résoudre)
+     * @return la barre d'actions : ouvrir, enregistrer, et l'action principale (résoudre),
+     *         avec des boutons classiques bien visibles
      */
     private JPanel creerBarreOutils() {
-        BoutonPlat boutonOuvrir = new BoutonPlat("Ouvrir un fichier", BoutonPlat.Variante.SECONDAIRE);
+        JButton boutonOuvrir = new JButton("Ouvrir un fichier…", UIManager.getIcon("FileView.directoryIcon"));
         boutonOuvrir.setToolTipText("Charge un fichier de description de groupe (.txt)");
         boutonOuvrir.addActionListener(e -> choisirEtOuvrir());
-        boutonResoudre.addActionListener(e -> actionPrincipale());
+        boutonSauvegarder.setIcon(UIManager.getIcon("FileView.floppyDriveIcon"));
         boutonSauvegarder.addActionListener(e -> sauvegarder());
+        boutonResoudre.addActionListener(e -> actionPrincipale());
+        boutonResoudre.setFont(boutonResoudre.getFont().deriveFont(Font.BOLD, boutonResoudre.getFont().getSize2D() + 2f));
+        for (JButton bouton : new JButton[] {boutonOuvrir, boutonSauvegarder, boutonResoudre}) {
+            bouton.setMargin(new Insets(6, 14, 6, 14));
+            bouton.setFocusPainted(false);
+        }
 
-        JPanel fichier = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        fichier.setOpaque(false);
+        JPanel fichier = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         fichier.add(boutonOuvrir);
         fichier.add(boutonSauvegarder);
         JPanel action = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        action.setOpaque(false);
         action.add(boutonResoudre);
-
+        JPanel indicateurs = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        indicateurs.add(creerIndicateur("Personnes jalouses", valeurJaloux,
+                "Nombre de personnes jalouses : à faire baisser en priorité (0 = parfait)"));
+        indicateurs.add(creerIndicateur("Choix obtenu en moyenne", valeurChoix,
+                "En moyenne, chaque personne a son choix n° x : 1 = tout le monde a sa chambre préférée. "
+                        + "Plus c'est bas, mieux c'est."));
         JPanel barre = new JPanel(new BorderLayout());
-        barre.setOpaque(false);
-        barre.setBorder(BorderFactory.createEmptyBorder(6, 0, 10, 0));
+        barre.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
+                BorderFactory.createEmptyBorder(6, 4, 6, 8)));
         barre.add(fichier, BorderLayout.WEST);
+        barre.add(indicateurs, BorderLayout.CENTER);
         barre.add(action, BorderLayout.EAST);
         return barre;
+    }
+
+    /**
+     * @param intitule    petit texte au-dessus de la valeur
+     * @param valeur      étiquette qui affichera la valeur, en grand
+     * @param explication infobulle
+     * @return un indicateur encadré : intitulé, puis valeur en gras
+     */
+    private static JPanel creerIndicateur(String intitule, JLabel valeur, String explication) {
+        JLabel titre = new JLabel(intitule, SwingConstants.CENTER);
+        valeur.setHorizontalAlignment(SwingConstants.CENTER);
+        valeur.setFont(valeur.getFont().deriveFont(Font.BOLD, valeur.getFont().getSize2D() + 7f));
+        JPanel indicateur = new JPanel(new BorderLayout());
+        indicateur.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createEtchedBorder(), BorderFactory.createEmptyBorder(1, 14, 2, 14)));
+        indicateur.add(titre, BorderLayout.NORTH);
+        indicateur.add(valeur, BorderLayout.CENTER);
+        indicateur.setToolTipText(explication);
+        titre.setToolTipText(explication);
+        valeur.setToolTipText(explication);
+        return indicateur;
     }
 
     /**
@@ -354,18 +329,13 @@ public class FenetrePrincipale {
         JTable tableau = new JTable(modele);
         tableau.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tableau.setDefaultRenderer(Object.class, new RenduCelluleAffectation(modele));
-        tableau.setRowHeight(30);
+        tableau.setRowHeight(24);
         tableau.setShowVerticalLines(false);
         tableau.setGridColor(Theme.BORDURE);
         tableau.setIntercellSpacing(new Dimension(0, 1));
         tableau.setFillsViewportHeight(true);
         tableau.setBackground(Theme.CARTE);
-        JTableHeader entete = tableau.getTableHeader();
-        entete.setFont(Theme.police(Font.BOLD, 12f));
-        entete.setForeground(Theme.TEXTE_DOUX);
-        entete.setBackground(Theme.FOND);
-        entete.setReorderingAllowed(false);
-        entete.setPreferredSize(new Dimension(0, 32));
+        tableau.getTableHeader().setReorderingAllowed(false);
         return tableau;
     }
 
@@ -374,46 +344,35 @@ public class FenetrePrincipale {
      */
     private JPanel creerOngletAffectation() {
         JScrollPane defilement = new JScrollPane(table);
-        defilement.setBorder(BorderFactory.createLineBorder(Theme.BORDURE));
         defilement.getViewport().setBackground(Theme.CARTE);
         JPanel contenuTable = new JPanel(new BorderLayout());
-        contenuTable.setOpaque(false);
+        contenuTable.setBorder(BorderFactory.createTitledBorder("Qui a quelle chambre ?"));
         contenuTable.add(defilement, BorderLayout.CENTER);
 
-        JPanel legende = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
-        legende.setOpaque(false);
+        JPanel legende = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 2));
         legende.add(elementLegende(new PastilleCouleur(Theme.SEREINE, false), "pas jalouse"));
         legende.add(elementLegende(new PastilleCouleur(Theme.JALOUSE, false), "jalouse"));
         legende.add(elementLegende(new PastilleCouleur(Theme.RELATION, true), "ne s'aiment pas"));
         legende.add(elementLegende(new PastilleCouleur(Theme.JALOUSE, true), "est jalouse de (flèche)"));
-        JLabel aide = new JLabel("Cliquez sur deux personnes pour échanger leurs chambres · survolez pour voir les préférences");
-        aide.setFont(Theme.police(Font.PLAIN, 12f));
-        aide.setForeground(Theme.TEXTE_DOUX);
-        aide.setBorder(BorderFactory.createEmptyBorder(6, 14, 0, 0));
+        legende.add(elementLegende(new PastilleCouleur(Theme.SEREINE.darker(), false), "anneau vert : bon échange"));
+        JLabel aide = new JLabel("Survolez une personne pour voir ses préférences et ses relations.");
+        aide.setBorder(BorderFactory.createEmptyBorder(0, 12, 2, 0));
         JPanel bas = new JPanel(new BorderLayout());
-        bas.setOpaque(false);
         bas.add(legende, BorderLayout.NORTH);
         bas.add(aide, BorderLayout.SOUTH);
+        JPanel cadreGraphe = new JPanel(new BorderLayout());
+        cadreGraphe.setBorder(BorderFactory.createLoweredBevelBorder());
+        cadreGraphe.add(graphe, BorderLayout.CENTER);
         JPanel contenuGraphe = new JPanel(new BorderLayout());
-        contenuGraphe.setOpaque(false);
-        contenuGraphe.add(graphe, BorderLayout.CENTER);
+        contenuGraphe.setBorder(BorderFactory.createTitledBorder("Graphe des relations"));
+        contenuGraphe.add(cadreGraphe, BorderLayout.CENTER);
         contenuGraphe.add(bas, BorderLayout.SOUTH);
 
-        JSplitPane separation = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
-                new PanneauCarte("Graphe des relations", contenuGraphe),
-                new PanneauCarte("Qui a quelle chambre ?", contenuTable));
+        JSplitPane separation = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, contenuGraphe, contenuTable);
         separation.setResizeWeight(0.62);
         separation.setBorder(BorderFactory.createEmptyBorder());
-        separation.setDividerSize(10);
-        separation.setOpaque(false);
-        if (separation.getUI() instanceof BasicSplitPaneUI) {
-            BasicSplitPaneDivider separateur = ((BasicSplitPaneUI) separation.getUI()).getDivider();
-            separateur.setBorder(BorderFactory.createEmptyBorder());
-            separateur.setBackground(Theme.FOND);
-        }
         JPanel onglet = new JPanel(new BorderLayout());
-        onglet.setBackground(Theme.FOND);
-        onglet.setBorder(BorderFactory.createEmptyBorder(10, 0, 4, 0));
+        onglet.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
         onglet.add(separation, BorderLayout.CENTER);
         return onglet;
     }
@@ -425,9 +384,7 @@ public class FenetrePrincipale {
      */
     private static JLabel elementLegende(PastilleCouleur pastille, String texte) {
         JLabel element = new JLabel(texte, pastille, SwingConstants.LEFT);
-        element.setFont(Theme.police(Font.PLAIN, 12f));
-        element.setForeground(Theme.TEXTE);
-        element.setIconTextGap(6);
+        element.setIconTextGap(5);
         return element;
     }
 
@@ -435,32 +392,29 @@ public class FenetrePrincipale {
      * @return l'onglet d'édition de la description du groupe, avec numéros de ligne
      */
     private JPanel creerOngletDescription() {
-        BoutonPlat valider = new BoutonPlat("Charger ce groupe", BoutonPlat.Variante.PRINCIPAL);
+        JButton valider = new JButton("Charger ce groupe");
         valider.setToolTipText("Vérifie la description ; en cas d'erreur, la ligne fautive est surlignée");
         valider.addActionListener(e -> chargerDepuisEditeur());
         JLabel explication = new JLabel("<html>Ordre : <b>personne(...)</b>, puis <b>chambre(...)</b>, puis "
                 + "<b>deteste(p1,p2)</b>, puis <b>preferences(personne,ch1,ch2,...)</b>. "
                 + "Une ligne par élément, terminée par un point.</html>");
-        explication.setFont(Theme.police(Font.PLAIN, 13f));
-        explication.setForeground(Theme.TEXTE_DOUX);
 
         JScrollPane defilement = new JScrollPane(editeur);
         defilement.getViewport().setBackground(Theme.CARTE);
         defilement.setRowHeaderView(new NumerosLignes(editeur));
-        defilement.setBorder(BorderFactory.createLineBorder(Theme.BORDURE));
-        JPanel boutons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        boutons.setOpaque(false);
+        JPanel boutons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         boutons.add(valider);
-        JPanel contenu = new JPanel(new BorderLayout(0, 10));
-        contenu.setOpaque(false);
+        JPanel contenu = new JPanel(new BorderLayout(0, 6));
+        contenu.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createTitledBorder("Description du groupe"),
+                BorderFactory.createEmptyBorder(2, 4, 4, 4)));
         contenu.add(explication, BorderLayout.NORTH);
         contenu.add(defilement, BorderLayout.CENTER);
         contenu.add(boutons, BorderLayout.SOUTH);
 
         JPanel onglet = new JPanel(new BorderLayout());
-        onglet.setBackground(Theme.FOND);
-        onglet.setBorder(BorderFactory.createEmptyBorder(10, 0, 4, 0));
-        onglet.add(new PanneauCarte("Description du groupe", contenu), BorderLayout.CENTER);
+        onglet.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
+        onglet.add(contenu, BorderLayout.CENTER);
         return onglet;
     }
 
@@ -468,12 +422,11 @@ public class FenetrePrincipale {
      * @return la barre d'état en bas de la fenêtre
      */
     private JPanel creerBarreBas() {
-        JPanel barre = new JPanel(new BorderLayout());
-        barre.setBackground(Theme.FOND);
-        barre.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDURE),
-                BorderFactory.createEmptyBorder(6, 16, 6, 16)));
-        barre.add(barreEtat, BorderLayout.WEST);
+        JPanel barre = new JPanel(new BorderLayout(8, 0));
+        barreEtat.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLoweredBevelBorder(), BorderFactory.createEmptyBorder(1, 4, 1, 4)));
+        barre.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
+        barre.add(barreEtat, BorderLayout.CENTER);
         return barre;
     }
 
@@ -518,8 +471,7 @@ public class FenetrePrincipale {
         editeur.setCaretPosition(0);
         if (charger(texte)) {
             fichierSource = fichier;
-            fenetre.setTitle("Organisation des chambres - " + fichier.getName());
-            sousTitre.setText("Fichier : " + fichier.getName() + "  ·  " + descriptionGroupe());
+            fenetre.setTitle("Organisation des chambres - " + fichier.getName() + " (" + descriptionGroupe() + ")");
             selecteur.setCurrentDirectory(fichier.getAbsoluteFile().getParentFile());
         }
     }
@@ -547,8 +499,7 @@ public class FenetrePrincipale {
      */
     private void chargerDepuisEditeur() {
         if (charger(editeur.getText())) {
-            fenetre.setTitle("Organisation des chambres - groupe saisi");
-            sousTitre.setText("Groupe saisi dans l'éditeur  ·  " + descriptionGroupe());
+            fenetre.setTitle("Organisation des chambres - groupe saisi (" + descriptionGroupe() + ")");
         }
     }
 
@@ -600,7 +551,10 @@ public class FenetrePrincipale {
         JOptionPane.showMessageDialog(fenetre, "<html><body style='width:340px'>"
                 + "<b>Groupe chargé :</b> " + descriptionGroupe() + ".<br><br>"
                 + "La répartition affichée est la <b>solution naïve</b> : chaque personne, dans l'ordre, "
-                + "prend sa chambre préférée encore libre.<br><br>" + resultat + "</body></html>",
+                + "prend sa chambre préférée encore libre.<br><br>" + resultat + "<br><br>"
+                + "<b>Astuce :</b> vous pouvez aussi déplacer les personnes vous-même. Dans le graphe, "
+                + "cliquez sur une personne puis sur une autre pour échanger leurs chambres ; "
+                + "les échanges qui réduisent la jalousie sont entourés de vert.</body></html>",
                 "Solution naïve", JOptionPane.INFORMATION_MESSAGE);
     }
 
@@ -683,6 +637,7 @@ public class FenetrePrincipale {
         Affectation depart = naif ? Affectation.naive(affectation.getGroupe()) : affectation.copie();
         String origine = naif ? " depuis la répartition de départ" : "";
         int coutAvant = depart.cout();
+        double choixAvant = depart.rangMoyen();
         long debut = System.currentTimeMillis();
         calculEnCours = true;
         rafraichir();
@@ -701,7 +656,9 @@ public class FenetrePrincipale {
                     affectation = get();
                     optimisee = !naif;
                     barreEtat.setText("Terminé (" + solveur.getNom() + origine + ") : " + coutAvant + " → "
-                            + affectation.cout() + " personne(s) jalouse(s), en "
+                            + affectation.cout() + " personne(s) jalouse(s) ; choix moyen n° "
+                            + Affichage.formaterRang(choixAvant) + " → n° "
+                            + Affichage.formaterRang(affectation.rangMoyen()) + " ; en "
                             + (System.currentTimeMillis() - debut) + " ms.");
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -782,24 +739,22 @@ public class FenetrePrincipale {
             boutonResoudre.setText("Recherche en cours…");
         } else if (optimisee) {
             boutonResoudre.setText(LIBELLE_RETOUR);
-            boutonResoudre.setVariante(BoutonPlat.Variante.SECONDAIRE);
             boutonResoudre.setToolTipText("Affiche de nouveau la solution naïve, pour comparer");
         } else {
             boutonResoudre.setText(LIBELLE_RESOUDRE);
-            boutonResoudre.setVariante(BoutonPlat.Variante.PRINCIPAL);
             boutonResoudre.setToolTipText("Cherche la répartition avec le moins de personnes jalouses");
         }
         if (affectation == null) {
-            scoreValeur.setText("–");
-            scoreValeur.setForeground(Theme.TEXTE_DOUX);
-            scoreDetail.setText("aucun groupe chargé");
+            valeurJaloux.setText("-");
+            valeurJaloux.setForeground(UIManager.getColor("Label.foreground"));
+            valeurChoix.setText("-");
         } else {
             int cout = affectation.cout();
             int n = affectation.getGroupe().getNombrePersonnes();
-            scoreValeur.setText(cout + " / " + n);
-            scoreValeur.setForeground(cout == 0 ? Theme.SEREINE : Theme.JALOUSE);
-            scoreDetail.setText("Rang moyen des chambres : " + Affichage.formaterRang(affectation.rangMoyen()));
-            scoreDetail.setToolTipText("1 = chaque personne a sa chambre préférée ; plus c'est bas, mieux c'est");
+            valeurJaloux.setText(cout + " / " + n);
+            valeurJaloux.setForeground(cout == 0 ? Theme.SEREINE.darker() : Theme.JALOUSE.darker());
+            valeurChoix.setText("n° " + Affichage.formaterRang(affectation.rangMoyen()) + " / " + n);
+            valeurChoix.setForeground(Theme.PRIMAIRE);
         }
     }
 
@@ -817,6 +772,20 @@ public class FenetrePrincipale {
                 + "et de revenir à la répartition de départ.<br><br>"
                 + "Une personne est jalouse si quelqu'un qu'elle n'aime pas a une chambre qu'elle préfère à la sienne."
                 + "</html>", "Mode d'emploi", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /**
+     * Affiche les membres de l'équipe et le cadre du projet.
+     */
+    private void afficherMembres() {
+        StringBuilder texte = new StringBuilder("<html><b>Organisation des chambres pour un voyage de groupe</b><br>"
+                + "Projet de Licence 3 Informatique, Programmation avancée et application<br>"
+                + "Université Paris Cité, 2026-2027<br><br><b>Membres de l'équipe :</b><ul>");
+        for (String membre : MEMBRES) {
+            texte.append("<li>").append(membre).append("</li>");
+        }
+        texte.append("</ul></html>");
+        JOptionPane.showMessageDialog(fenetre, texte.toString(), "Membres de l'équipe", JOptionPane.INFORMATION_MESSAGE);
     }
 
     /**

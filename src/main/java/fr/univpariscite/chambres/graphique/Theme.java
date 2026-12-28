@@ -16,14 +16,8 @@ public final class Theme {
     public static final Color BORDURE = new Color(225, 229, 236);
     /** Couleur principale (boutons importants, sélection). */
     public static final Color PRIMAIRE = new Color(37, 99, 235);
-    /** Couleur principale foncée (survol). */
-    public static final Color PRIMAIRE_FONCE = new Color(29, 78, 196);
     /** Couleur principale très claire (fond de sélection). */
     public static final Color PRIMAIRE_CLAIR = new Color(219, 232, 254);
-    /** Début du dégradé du bandeau d'en-tête. */
-    public static final Color BANDEAU_HAUT = new Color(30, 64, 120);
-    /** Fin du dégradé du bandeau d'en-tête. */
-    public static final Color BANDEAU_BAS = new Color(37, 99, 170);
     /** Texte principal. */
     public static final Color TEXTE = new Color(31, 41, 55);
     /** Texte secondaire. */

@@ -25,6 +25,10 @@ public class ResolutionAutomatique implements Solveur {
     private static final int ITERATIONS_CONFORT = 400_000;
     /** Durée maximale de l'étape de confort, en millisecondes. */
     private static final long DUREE_CONFORT_MILLIS = 1_000;
+    /** Nombre maximal de tentatives complètes (recherche puis confort) pour un grand groupe. */
+    private static final int TENTATIVES_MAX = 12;
+    /** Au-delà de cette durée, en millisecondes, on ne lance plus de nouvelle tentative. */
+    private static final long DUREE_TENTATIVES_MILLIS = 1_500;
 
     /** Algorithme exact pour les petits groupes. */
     private final Solveur exact;
@@ -59,6 +63,11 @@ public class ResolutionAutomatique implements Solveur {
     /**
      * {@inheritDoc}
      *
+     * <p>Pour un grand groupe, le résultat dépend du hasard : l'étape de confort, qui n'a pas le
+     * droit d'ajouter de personne jalouse, peut rester bloquée selon le point d'arrivée de la
+     * première étape. On fait donc plusieurs tentatives complètes (au plus {@link #TENTATIVES_MAX},
+     * tant que {@link #DUREE_TENTATIVES_MILLIS} ms ne sont pas écoulées) et on garde la meilleure.</p>
+     *
      * <p>Le résultat n'est jamais moins bon que le départ : moins de personnes jalouses,
      * ou autant avec une somme des rangs inférieure ou égale.</p>
      */
@@ -66,8 +75,17 @@ public class ResolutionAutomatique implements Solveur {
     public Affectation resoudre(Affectation depart) {
         boolean petitGroupe = depart.getGroupe().getNombrePersonnes() <= SEUIL_EXHAUSTIF;
         dernierUtilise = petitGroupe ? exact : approche;
-        Affectation resultat = confort.resoudre(dernierUtilise.resoudre(depart));
-        return estMeilleureOuEgale(resultat, depart) ? resultat : depart.copie();
+        long fin = System.currentTimeMillis() + DUREE_TENTATIVES_MILLIS;
+        Affectation meilleure = depart.copie();
+        int tentatives = 0;
+        do {
+            Affectation resultat = confort.resoudre(dernierUtilise.resoudre(depart));
+            if (estMeilleureOuEgale(resultat, meilleure)) {
+                meilleure = resultat;
+            }
+            tentatives++;
+        } while (!petitGroupe && tentatives < TENTATIVES_MAX && System.currentTimeMillis() < fin);
+        return meilleure;
     }
 
     /**

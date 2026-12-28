@@ -5,8 +5,8 @@
 
 ## Membres de l'équipe
 
-- Thibaut
-- Pierrick
+- HOUNDJO Thibaut
+- Ding Pierrick
 - zinsou Beryl
 
 ---
@@ -155,7 +155,7 @@ préférée), avec une règle absolue : un échange qui ajouterait une personne 
 toujours refusé. Les critères sont donc, dans l'ordre : d'abord le nombre de personnes
 jalouses (le coût du sujet), ensuite seulement le confort. Méthode : recuit simulé sur la
 somme des rangs (variation calculée en O(1), `Affectation.variationRangsEchange`), puis
-descente complète. Le rang moyen est affiché en mode texte et dans la fenêtre.
+descente complète. Le rang moyen est affiché en mode texte, et dans la fenêtre sous le nom « Choix obtenu en moyenne », à côté du nombre de personnes jalouses.
 
 Le résultat n'est jamais moins bon que l'affectation de départ.
 
@@ -170,9 +170,12 @@ Le résultat n'est jamais moins bon que l'affectation de départ.
   |-----------------------|-------:|-----------:|----------:|----------------:|
   | initiale (naïve)      |     11 |        4,2 |     33/60 |              44 |
   | recuit seul           |      0 |        7,4 |     45/60 |              27 |
-  | recuit + confort      |      0 |        3,5 |     16/60 |              38 |
+  | résolution complète   |      0 |        3,0 |     12/60 |              45 |
 
-  Personne n'est jaloux, et chacun est en moyenne mieux logé qu'avec l'affectation initiale ;
+  Personne n'est jaloux, et chacun est en moyenne mieux logé qu'avec l'affectation initiale.
+  Le confort dépend du hasard : la résolution fait donc plusieurs tentatives complètes
+  (jusqu'à 12, en 1,5 s au plus) et garde la meilleure. Sur 12 lancements, le choix moyen
+  obtenu va de 2,65 à 3,32 (contre 3,0 à 5,3 avec une seule tentative) ;
 - sur des groupes aléatoires de 6 personnes, la recherche exhaustive donne le même résultat
   qu'une énumération indépendante sur les deux critères (`SolveurTest`).
 
@@ -219,7 +222,10 @@ Le résultat n'est jamais moins bon que l'affectation de départ.
   d'erreur, message clair et ligne fautive surlignée ;
 - dessin du graphe : personnes en vert (pas jalouse) ou en rouge (jalouse), flèche rouge
   vers la personne enviée ; infobulle avec les préférences de chaque personne ;
-- échange manuel des chambres en cliquant sur deux personnes du graphe ;
+- échange manuel guidé : on clique sur une personne puis sur une autre pour échanger leurs
+  chambres ; un bandeau explique l'étape en cours, les échanges qui réduiraient la jalousie
+  sont entourés de vert, et le survol d'une personne montre le résultat avant de cliquer
+  (« Échange : 5 → 2 jaloux ») ; Échap annule la sélection ;
 - tableau : chambre, rang de la chambre dans les préférences, personnes enviées ;
 - résolution lancée en arrière-plan (la fenêtre reste utilisable) ;
 - sauvegarde au même format que l'interface texte, avec les mêmes protections.
