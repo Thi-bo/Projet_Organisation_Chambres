@@ -237,12 +237,11 @@ Le résultat n'est jamais moins bon que l'affectation de départ.
   algorithmes, lecture de fichiers valides et invalides, sauvegarde.
 
 ### Limites connues
-- En mode manuel, les personnes restent nommées par une lettre (26 au plus), comme
-  demandé dans la partie 1. Le mode fichier accepte des noms quelconques et n'a pas de
+- En mode manuel, les personnes restent nommées par une lettre. Le mode fichier accepte des noms quelconques et n'a pas de
   limite de taille.
 - Le recuit simulé est un algorithme approché : pour plus de 9 personnes, l'optimalité
   n'est pas garantie et deux lancements peuvent donner des résultats différents.
-- Le fichier de sauvegarde n'est pas relu par le programme (ce n'est pas demandé).
+- Le fichier de sauvegarde n'est pas relu par le programme.
 - Dans l'interface graphique, au-delà de 24 personnes, le nom et la chambre ne
   s'affichent sur le graphe qu'au survol ou à la sélection (sinon ils se chevauchent) ;
   le tableau reste la référence.
